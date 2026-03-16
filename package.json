@@ -1,6 +1,6 @@
 {
   "name": "grand-route",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -9,7 +9,10 @@
     "lint": "eslint",
     "scheduler": "tsx src/server/scheduler.ts",
     "fetch": "tsx src/server/workers/rss-fetcher.ts",
-    "translate": "tsx src/server/workers/ai-translator.ts"
+    "translate": "tsx src/server/workers/ai-translator.ts",
+    "db:optimize": "tsx src/server/db/optimize.ts",
+    "db:migrate-processing": "tsx src/server/db/migrate-processing-state.ts",
+    "db:rebuild-clusters": "tsx src/server/db/rebuild-story-clusters.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",

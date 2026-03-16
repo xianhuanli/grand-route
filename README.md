@@ -12,8 +12,9 @@
 - 🤖 **AI智能处理** - 使用 Kimi API 自动翻译和分类
 - 🔥 **突发新闻** - AI自动识别重要/紧急新闻，侧边栏实时展示
 - 🔍 **全文搜索** - 支持中英文标题和摘要的实时搜索
+- 🧩 **事件聚合** - 自动把多源同题报道折叠为单个事件簇
 - 👨‍💼 **管理后台** - 密码保护的信源和分类管理面板
-- ⏰ **自动调度** - RSS采集每15分钟，AI翻译每5分钟
+- ⏰ **自动调度** - RSS采集每5分钟调度一次（按信源轮询频率执行），AI翻译每5分钟
 - 🚀 **一键部署** - 支持本地和Google Cloud部署
 
 ## 🛠 技术栈
@@ -69,6 +70,10 @@ npm run db:push
 
 # 导入信息源数据
 npm run db:seed
+
+# 创建搜索与时间线优化索引
+npm run db:optimize
+npm run db:rebuild-clusters
 ```
 
 5. **启动开发服务器**
@@ -108,8 +113,10 @@ npm run dev
 npm run scheduler
 
 # 手动执行任务
-npm run fetch      # RSS采集
-npm run translate  # AI翻译
+npm run fetch        # RSS采集
+npm run translate    # AI翻译
+npm run db:optimize          # 创建分页/搜索优化索引
+npm run db:rebuild-clusters  # 重建历史事件簇
 ```
 
 ### 管理后台
@@ -142,6 +149,10 @@ npm run db:push
 
 # 打开数据库管理界面
 npm run db:studio
+
+# 创建/刷新性能优化索引
+npm run db:optimize
+npm run db:rebuild-clusters
 ```
 
 ## 🌐 部署
@@ -311,3 +322,38 @@ MIT License
 
 **作者**: 王新凯
 **项目文档**: 查看 `71临时探索_选题监测系统/` 目录获取详细技术文档
+
+## 🆕 1.0 版本更新
+
+- 前端首页升级为 **左侧单列时间线 + 右侧 24 小时重磅精选** 的双栏结构
+- 时间线改为 **最左固定时间轴 + 右侧单列竖排事件卡片**，更适合连续浏览
+- 重磅区域按 **AI 重要性判断 + 同题簇规模 + 时效性** 综合排序，稳定展示过去 24 小时内最值得关注的 20 条新闻
+- 同题簇事件支持在前端 **展开全部信源**，可直接点开每一篇报道
+- 首页和后台统一显示 **Grand Route 1.0** 版本信息
+- 管理后台顶部新增 **后台程序启动 / 暂停** 控制
+
+## ♾️ 常驻运行与自动拉起
+
+本地关闭浏览器后，后台调度器仍可继续运行；如果希望 **电脑开机后自动恢复**，或后续部署到云服务器后保持不间断运行，建议使用 PM2。
+
+### 生产环境推荐方案
+
+```bash
+npm run build
+pm2 start ecosystem.config.cjs
+pm2 save
+pm2 startup
+```
+
+说明：
+
+- `grand-route-web`：前端服务
+- `grand-route-scheduler`：RSS 采集与 AI 翻译调度器
+- 管理后台中的“启动 / 暂停”按钮会控制调度器是否执行任务
+- 若服务意外退出，PM2 会自动拉起
+
+### 本地开发说明
+
+- 前端：`npm run dev`
+- 调度器：`npm run scheduler`
+- 也可以在管理后台顶部直接点击“启动 / 恢复”来拉起调度器

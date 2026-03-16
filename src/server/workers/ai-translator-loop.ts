@@ -12,7 +12,7 @@ import { processUntranslatedArticles } from './ai-translator';
 dotenv.config({ path: '.env.local' });
 
 async function getPendingCount() {
-    const res = await db.select({ count: sql<number>`count(*)` }).from(articles).where(eq(articles.isTranslated, false));
+    const res = await db.select({ count: sql<number>`count(*)` }).from(articles).where(eq(articles.isAnalyzed, false));
     return Number(res[0]?.count ?? 0);
 }
 

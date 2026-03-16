@@ -5,8 +5,18 @@ export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
 }
 
+export function parseDateValue(date: Date | string) {
+    if (date instanceof Date) {
+        return date;
+    }
+
+    const normalized = date.includes('T') ? date : date.replace(' ', 'T');
+    const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(normalized);
+    return new Date(hasTimezone ? normalized : `${normalized}Z`);
+}
+
 export function formatRelativeTime(date: Date | string) {
-    const d = typeof date === 'string' ? new Date(date) : date;
+    const d = parseDateValue(date);
     const now = new Date();
     const diffInMinutes = Math.floor((now.getTime() - d.getTime()) / 60000);
 

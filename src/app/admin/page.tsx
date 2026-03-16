@@ -1,505 +1,560 @@
 'use client';
 
-import { api } from '@/trpc/react';
-import { Settings, Power, PowerOff, Plus, Edit, Trash2, Lock, LogOut, Save, X } from 'lucide-react';
-import { useState } from 'react';
 import Link from 'next/link';
+import { useMemo, useState } from 'react';
+import {
+  Activity,
+  FolderTree,
+  Lock,
+  LogOut,
+  PauseCircle,
+  PlayCircle,
+  Plus,
+  Radio,
+  Rss,
+  Save,
+  Settings2,
+  Sparkles,
+  Trash2,
+  Pencil,
+  X,
+} from 'lucide-react';
+
+import { APP_NAME, APP_VERSION_LABEL } from '@/lib/app-config';
+import { api } from '@/trpc/react';
+
+type ActiveTab = 'sources' | 'categories';
+
+type SourceRecord = {
+  id: number;
+  name: string;
+  rssUrl: string;
+  language: string | null;
+  category: string | null;
+  priority: string | null;
+  pollInterval: number | null;
+  isActive: boolean | null;
+};
+
+type CategoryRecord = {
+  id: number;
+  name: string;
+  slug: string;
+  icon: string | null;
+  color: string | null;
+  sortOrder: number | null;
+};
 
 export default function AdminPage() {
-    const [isAuthenticated, setIsAuthenticated] = useState(false);
-    const [password, setPassword] = useState('');
-    const [activeTab, setActiveTab] = useState<'sources' | 'categories'>('sources');
-    const [editingSource, setEditingSource] = useState<any>(null);
-    const [editingCategory, setEditingCategory] = useState<any>(null);
-    const [isAddingSource, setIsAddingSource] = useState(false);
-    const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [password, setPassword] = useState('');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('sources');
+  const [editingSource, setEditingSource] = useState<SourceRecord | null>(null);
+  const [editingCategory, setEditingCategory] = useState<CategoryRecord | null>(null);
+  const [isAddingSource, setIsAddingSource] = useState(false);
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
 
-    const { data: stats } = api.admin.getStats.useQuery(undefined, { enabled: isAuthenticated });
-    const { data: sources, refetch: refetchSources } = api.admin.getSources.useQuery(undefined, { enabled: isAuthenticated });
-    const { data: categories, refetch: refetchCategories } = api.admin.getCategories.useQuery(undefined, { enabled: isAuthenticated });
+  const { data: stats } = api.admin.getStats.useQuery(undefined, { enabled: isAuthenticated });
+  const { data: sources, refetch: refetchSources } = api.admin.getSources.useQuery(undefined, { enabled: isAuthenticated });
+  const { data: categories, refetch: refetchCategories } = api.admin.getCategories.useQuery(undefined, { enabled: isAuthenticated });
+  const { data: workerStatus, refetch: refetchWorkerStatus } = api.admin.getWorkerStatus.useQuery(undefined, {
+    enabled: isAuthenticated,
+    refetchInterval: 15_000,
+  });
 
-    const verifyPassword = api.admin.verifyPassword.useMutation({
-        onSuccess: (data) => {
-            if (data.success) {
-                setIsAuthenticated(true);
-                setPassword('');
-            } else {
-                alert('密码错误');
-            }
-        },
-    });
+  const verifyPassword = api.admin.verifyPassword.useMutation({
+    onSuccess: (data) => {
+      if (data.success) {
+        setIsAuthenticated(true);
+        setPassword('');
+      } else {
+        alert('密码错误');
+      }
+    },
+  });
 
-    const toggleSource = api.admin.toggleSource.useMutation({ onSuccess: () => refetchSources() });
-    const addSource = api.admin.addSource.useMutation({ onSuccess: () => { refetchSources(); setIsAddingSource(false); } });
-    const updateSource = api.admin.updateSource.useMutation({ onSuccess: () => { refetchSources(); setEditingSource(null); } });
-    const deleteSource = api.admin.deleteSource.useMutation({ onSuccess: () => refetchSources() });
+  const toggleSource = api.admin.toggleSource.useMutation({ onSuccess: () => refetchSources() });
+  const addSource = api.admin.addSource.useMutation({
+    onSuccess: () => {
+      refetchSources();
+      setIsAddingSource(false);
+    },
+  });
+  const updateSource = api.admin.updateSource.useMutation({
+    onSuccess: () => {
+      refetchSources();
+      setEditingSource(null);
+    },
+  });
+  const deleteSource = api.admin.deleteSource.useMutation({ onSuccess: () => refetchSources() });
 
-    const addCategory = api.admin.addCategory.useMutation({ onSuccess: () => { refetchCategories(); setIsAddingCategory(false); } });
-    const updateCategory = api.admin.updateCategory.useMutation({ onSuccess: () => { refetchCategories(); setEditingCategory(null); } });
-    const deleteCategory = api.admin.deleteCategory.useMutation({ onSuccess: () => refetchCategories() });
+  const addCategory = api.admin.addCategory.useMutation({
+    onSuccess: () => {
+      refetchCategories();
+      setIsAddingCategory(false);
+    },
+  });
+  const updateCategory = api.admin.updateCategory.useMutation({
+    onSuccess: () => {
+      refetchCategories();
+      setEditingCategory(null);
+    },
+  });
+  const deleteCategory = api.admin.deleteCategory.useMutation({ onSuccess: () => refetchCategories() });
 
-    // 登录界面
-    if (!isAuthenticated) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#0A0A0A]">
-                <div className="max-w-md w-full p-8 bg-white dark:bg-[#1A1A1A] rounded-lg shadow-lg">
-                    <div className="flex items-center justify-center mb-6">
-                        <Lock className="w-12 h-12 text-gray-400" />
-                    </div>
-                    <h1 className="text-2xl font-bold text-center mb-6">管理后台登录</h1>
-                    <form onSubmit={(e) => { e.preventDefault(); verifyPassword.mutate({ password }); }}>
-                        <input
-                            type="password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="请输入管理员密码"
-                            className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg mb-4 bg-white dark:bg-[#0A0A0A] focus:outline-none focus:ring-2 focus:ring-blue-500"
+  const startWorker = api.admin.startWorker.useMutation({ onSuccess: () => refetchWorkerStatus() });
+  const pauseWorker = api.admin.pauseWorker.useMutation({ onSuccess: () => refetchWorkerStatus() });
+
+  const sourcesByCategory = useMemo(() => {
+    return (sources ?? []).reduce((acc, source) => {
+      const category = source.category || '未分类';
+      acc[category] ??= [];
+      acc[category].push(source);
+      return acc;
+    }, {} as Record<string, SourceRecord[]>);
+  }, [sources]);
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen px-4 py-10 sm:px-6 lg:px-8">
+        <div className="mx-auto flex min-h-[80vh] max-w-md items-center justify-center">
+          <div className="w-full rounded-[32px] border border-white/60 bg-white/90 p-8 shadow-[0_24px_100px_-35px_rgba(15,23,42,0.45)] backdrop-blur dark:border-slate-800/80 dark:bg-[#07111f]/88">
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300">
+              <Sparkles className="h-3.5 w-3.5" />
+              {APP_NAME} {APP_VERSION_LABEL} 管理后台
+            </div>
+            <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-950 text-white dark:bg-white dark:text-slate-950">
+              <Lock className="h-6 w-6" />
+            </div>
+            <h1 className="text-3xl font-semibold text-slate-950 dark:text-white">后台登录</h1>
+            <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-400">登录后可管理信源、分类，以及控制后台调度程序的启动与暂停。</p>
+
+            <form
+              className="mt-6 space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                verifyPassword.mutate({ password });
+              }}
+            >
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="请输入管理员密码"
+                className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-100 dark:border-slate-800 dark:bg-slate-950/70 dark:focus:border-sky-500/50 dark:focus:ring-sky-500/10"
+              />
+              <button
+                type="submit"
+                disabled={verifyPassword.isPending}
+                className="w-full rounded-2xl bg-slate-950 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+              >
+                {verifyPassword.isPending ? '验证中...' : '登录管理后台'}
+              </button>
+            </form>
+
+            <Link href="/" className="mt-5 inline-flex text-sm text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
+              返回首页
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
+      <div className="mx-auto max-w-7xl space-y-6">
+        <section className="overflow-hidden rounded-[36px] border border-white/60 bg-white/85 p-6 shadow-[0_24px_100px_-35px_rgba(15,23,42,0.45)] backdrop-blur dark:border-slate-800/80 dark:bg-[#07111f]/88 sm:p-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-sky-200/80 bg-sky-50/90 px-4 py-1.5 text-xs font-semibold tracking-[0.18em] text-sky-700 uppercase dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
+                <Settings2 className="h-3.5 w-3.5" />
+                Admin Console {APP_VERSION_LABEL}
+              </div>
+              <h1 className="text-4xl font-semibold tracking-tight text-slate-950 dark:text-white">系统控制台</h1>
+              <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600 dark:text-slate-400">
+                在这里统一管理信源、分类与后台任务。顶部的“启动 / 暂停”会直接控制调度器状态；部署到云服务器后，建议配合 PM2 常驻运行并自动拉起。
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href="/" className="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-sky-300 hover:text-sky-600 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-200 dark:hover:border-sky-500/40 dark:hover:text-sky-300">
+                返回首页
+              </Link>
+              <button
+                onClick={() => setIsAuthenticated(false)}
+                className="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-500"
+              >
+                <LogOut className="h-4 w-4" />
+                退出登录
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid gap-4 lg:grid-cols-4">
+          <StatCard icon={<Radio className="h-5 w-5" />} label="信源总数" value={stats?.totalSources ?? 0} hint="已接入 RSS / RSSHub" />
+          <StatCard icon={<Activity className="h-5 w-5" />} label="启用信源" value={stats?.activeSources ?? 0} hint="参与自动采集" />
+          <StatCard icon={<FolderTree className="h-5 w-5" />} label="分类数量" value={stats?.totalCategories ?? categories?.length ?? 0} hint="前台分类筛选" />
+          <StatCard icon={<Sparkles className="h-5 w-5" />} label="已分析文章" value={stats?.analyzedArticles ?? 0} hint="可参与时间线和重磅排序" />
+        </section>
+
+        <section className="rounded-[32px] border border-white/60 bg-white/85 p-5 shadow-[0_16px_80px_-36px_rgba(15,23,42,0.45)] backdrop-blur dark:border-slate-800/80 dark:bg-[#07111f]/88 sm:p-6">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300">
+                <Rss className="h-3.5 w-3.5" />
+                后台程序控制
+              </div>
+              <h2 className="text-2xl font-semibold text-slate-950 dark:text-white">后台调度状态</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
+                浏览器关闭后任务仍可继续运行；若要在机器重启后自动恢复，请按 README 中的 PM2 常驻方案部署。
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <StatusPill active={workerStatus?.running}>进程{workerStatus?.running ? '运行中' : '未运行'}</StatusPill>
+              <StatusPill active={workerStatus?.enabled}>调度{workerStatus?.enabled ? '已启用' : '已暂停'}</StatusPill>
+              {workerStatus?.pid && <span className="rounded-full bg-slate-100 px-3 py-1 dark:bg-slate-900/70">PID {workerStatus.pid}</span>}
+              {workerStatus?.source === 'detected' && <span className="rounded-full bg-slate-100 px-3 py-1 dark:bg-slate-900/70">外部进程接管</span>}
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => startWorker.mutate()}
+              disabled={startWorker.isPending}
+              className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+            >
+              <PlayCircle className="h-4 w-4" />
+              {workerStatus?.running && workerStatus?.enabled ? '保持运行' : '启动 / 恢复'}
+            </button>
+            <button
+              onClick={() => pauseWorker.mutate()}
+              disabled={pauseWorker.isPending}
+              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-amber-300 hover:text-amber-600 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-200 dark:hover:border-amber-500/40 dark:hover:text-amber-300"
+            >
+              <PauseCircle className="h-4 w-4" />
+              暂停调度
+            </button>
+            <button
+              onClick={() => refetchWorkerStatus()}
+              className="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:border-sky-300 hover:text-sky-600 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-300"
+            >
+              刷新状态
+            </button>
+          </div>
+        </section>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setActiveTab('sources')}
+            className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+              activeTab === 'sources'
+                ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950'
+                : 'border border-slate-200 bg-white/85 text-slate-600 hover:border-sky-300 hover:text-sky-600 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-300'
+            }`}
+          >
+            信源管理
+          </button>
+          <button
+            onClick={() => setActiveTab('categories')}
+            className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+              activeTab === 'categories'
+                ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950'
+                : 'border border-slate-200 bg-white/85 text-slate-600 hover:border-sky-300 hover:text-sky-600 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-300'
+            }`}
+          >
+            分类管理
+          </button>
+        </div>
+
+        {activeTab === 'sources' ? (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[28px] border border-white/60 bg-white/85 p-5 backdrop-blur dark:border-slate-800/80 dark:bg-[#07111f]/88">
+              <div>
+                <h2 className="text-xl font-semibold text-slate-950 dark:text-white">信源管理</h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">按分类查看和维护 RSS 源，支持启用、停用、编辑和新增。</p>
+              </div>
+              <button
+                onClick={() => setIsAddingSource(true)}
+                className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500"
+              >
+                <Plus className="h-4 w-4" />
+                添加信源
+              </button>
+            </div>
+
+            {isAddingSource && (
+              <SourceForm
+                onSubmit={(data) => addSource.mutate(data)}
+                onCancel={() => setIsAddingSource(false)}
+                isPending={addSource.isPending}
+              />
+            )}
+
+            {Object.entries(sourcesByCategory).map(([category, items]) => (
+              <section key={category} className="rounded-[28px] border border-white/60 bg-white/85 p-5 backdrop-blur dark:border-slate-800/80 dark:bg-[#07111f]/88">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-semibold text-slate-950 dark:text-white">{category}</h3>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{items.length} 个信源</p>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {items.map((source) => (
+                    <div key={source.id} className="rounded-[24px] border border-slate-200/80 bg-white/80 p-4 dark:border-slate-800 dark:bg-slate-950/55">
+                      {editingSource?.id === source.id ? (
+                        <SourceForm
+                          initialData={source}
+                          onSubmit={(data) => updateSource.mutate({ id: source.id, ...data })}
+                          onCancel={() => setEditingSource(null)}
+                          isPending={updateSource.isPending}
                         />
-                        <button
-                            type="submit"
-                            disabled={verifyPassword.isPending}
-                            className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50"
-                        >
-                            {verifyPassword.isPending ? '验证中...' : '登录'}
-                        </button>
-                    </form>
-                    <Link href="/" className="block text-center mt-4 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
-                        返回首页
-                    </Link>
-                </div>
-            </div>
-        );
-    }
-
-    // 按分类分组信源
-    const sourcesByCategory = sources?.reduce((acc, source) => {
-        const cat = source.category || '未分类';
-        if (!acc[cat]) acc[cat] = [];
-        acc[cat].push(source);
-        return acc;
-    }, {} as Record<string, typeof sources>);
-
-    return (
-        <div className="min-h-screen bg-gray-50 dark:bg-[#0A0A0A]">
-            <div className="max-w-7xl mx-auto px-4 py-8">
-                {/* 头部 */}
-                <div className="flex items-center justify-between mb-8">
-                    <div className="flex items-center gap-3">
-                        <Settings className="w-8 h-8" />
-                        <h1 className="text-3xl font-bold">管理后台</h1>
-                    </div>
-                    <div className="flex items-center gap-4">
-                        <Link href="/" className="px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-800 dark:hover:bg-gray-700 rounded-lg transition-colors">
-                            返回首页
-                        </Link>
-                        <button
-                            onClick={() => setIsAuthenticated(false)}
-                            className="flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 dark:bg-red-900/40 dark:hover:bg-red-900/60 text-red-800 dark:text-red-300 rounded-lg transition-colors"
-                        >
-                            <LogOut className="w-4 h-4" />
-                            退出登录
-                        </button>
-                    </div>
-                </div>
-
-                {/* 统计卡片 */}
-                <div className="grid grid-cols-2 gap-4 mb-8">
-                    <div className="p-6 bg-white dark:bg-[#1A1A1A] rounded-lg shadow">
-                        <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">总信源数</div>
-                        <div className="text-3xl font-bold">{stats?.totalSources || 0}</div>
-                    </div>
-                    <div className="p-6 bg-white dark:bg-[#1A1A1A] rounded-lg shadow">
-                        <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">活跃信源</div>
-                        <div className="text-3xl font-bold text-green-600">{stats?.activeSources || 0}</div>
-                    </div>
-                </div>
-
-                {/* 标签页 */}
-                <div className="flex gap-2 mb-6">
-                    <button
-                        onClick={() => setActiveTab('sources')}
-                        className={`px-6 py-2 rounded-lg transition-colors ${activeTab === 'sources' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-[#1A1A1A] hover:bg-gray-100 dark:hover:bg-gray-800'}`}
-                    >
-                        信源管理
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('categories')}
-                        className={`px-6 py-2 rounded-lg transition-colors ${activeTab === 'categories' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-[#1A1A1A] hover:bg-gray-100 dark:hover:bg-gray-800'}`}
-                    >
-                        分类管理
-                    </button>
-                </div>
-
-                {/* 信源管理 */}
-                {activeTab === 'sources' && (
-                    <div className="space-y-6">
-                        <div className="flex justify-end">
-                            <button
-                                onClick={() => setIsAddingSource(true)}
-                                className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
-                            >
-                                <Plus className="w-4 h-4" />
-                                添加信源
-                            </button>
-                        </div>
-
-                        {/* 添加信源表单 */}
-                        {isAddingSource && (
-                            <SourceForm
-                                onSubmit={(data) => addSource.mutate(data)}
-                                onCancel={() => setIsAddingSource(false)}
-                                isPending={addSource.isPending}
-                            />
-                        )}
-
-                        {/* 按分类展示信源 */}
-                        {Object.entries(sourcesByCategory || {}).map(([category, categorySources]) => (
-                            <div key={category} className="bg-white dark:bg-[#1A1A1A] rounded-lg shadow overflow-hidden">
-                                <div className="px-6 py-4 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-                                    <h2 className="text-lg font-semibold">{category} ({categorySources.length})</h2>
-                                </div>
-                                <div className="overflow-x-auto">
-                                    <table className="w-full">
-                                        <thead className="bg-gray-50 dark:bg-gray-900">
-                                            <tr>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">名称</th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">RSS URL</th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">语言</th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">优先级</th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">状态</th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">操作</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
-                                            {categorySources.map((source) => (
-                                                editingSource?.id === source.id ? (
-                                                    <tr key={source.id}>
-                                                        <td colSpan={6} className="px-6 py-4">
-                                                            <SourceForm
-                                                                initialData={source}
-                                                                onSubmit={(data) => updateSource.mutate({ id: source.id, ...data })}
-                                                                onCancel={() => setEditingSource(null)}
-                                                                isPending={updateSource.isPending}
-                                                            />
-                                                        </td>
-                                                    </tr>
-                                                ) : (
-                                                    <tr key={source.id} className="hover:bg-gray-50 dark:hover:bg-gray-900">
-                                                        <td className="px-6 py-4 text-sm">{source.name}</td>
-                                                        <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400 max-w-xs truncate">
-                                                            <a href={source.rssUrl} target="_blank" rel="noopener noreferrer" className="hover:text-blue-600">
-                                                                {source.rssUrl}
-                                                            </a>
-                                                        </td>
-                                                        <td className="px-6 py-4 text-sm">{source.language}</td>
-                                                        <td className="px-6 py-4 text-sm">{source.priority}</td>
-                                                        <td className="px-6 py-4">
-                                                            <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full ${source.isActive ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300'}`}>
-                                                                {source.isActive ? <Power className="w-3 h-3" /> : <PowerOff className="w-3 h-3" />}
-                                                                {source.isActive ? '活跃' : '禁用'}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-6 py-4">
-                                                            <div className="flex items-center gap-2">
-                                                                <button
-                                                                    onClick={() => toggleSource.mutate({ id: source.id, isActive: !source.isActive })}
-                                                                    disabled={toggleSource.isPending}
-                                                                    className={`px-3 py-1 text-xs rounded-lg transition-colors ${source.isActive ? 'bg-red-100 text-red-800 hover:bg-red-200 dark:bg-red-900/40 dark:text-red-300' : 'bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900/40 dark:text-green-300'} disabled:opacity-50`}
-                                                                >
-                                                                    {source.isActive ? '禁用' : '启用'}
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => setEditingSource(source)}
-                                                                    className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded"
-                                                                >
-                                                                    <Edit className="w-4 h-4" />
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => confirm('确定删除此信源？') && deleteSource.mutate({ id: source.id })}
-                                                                    className="p-1 hover:bg-red-100 dark:hover:bg-red-900/40 text-red-600 rounded"
-                                                                >
-                                                                    <Trash2 className="w-4 h-4" />
-                                                                </button>
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-                                                )
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
+                      ) : (
+                        <>
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <h4 className="text-base font-semibold text-slate-950 dark:text-slate-100">{source.name}</h4>
+                              <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500 dark:text-slate-400">{source.rssUrl}</p>
                             </div>
-                        ))}
-                    </div>
-                )}
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => setEditingSource(source)}
+                                className="rounded-full border border-slate-200 p-2 text-slate-500 transition hover:border-sky-300 hover:text-sky-600 dark:border-slate-800 dark:text-slate-400 dark:hover:border-sky-500/40 dark:hover:text-sky-300"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={() => confirm('确定删除此信源？') && deleteSource.mutate({ id: source.id })}
+                                className="rounded-full border border-red-200 p-2 text-red-500 transition hover:bg-red-50 dark:border-red-500/20 dark:hover:bg-red-500/10"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
 
-                {/* 分类管理 */}
-                {activeTab === 'categories' && (
-                    <div className="space-y-6">
-                        <div className="flex justify-end">
+                          <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400">
+                            <span className="rounded-full bg-slate-100 px-3 py-1 dark:bg-slate-900/70">语言 {source.language}</span>
+                            <span className="rounded-full bg-slate-100 px-3 py-1 dark:bg-slate-900/70">优先级 {source.priority}</span>
+                            <span className="rounded-full bg-slate-100 px-3 py-1 dark:bg-slate-900/70">轮询 {source.pollInterval}s</span>
+                            <span className={`rounded-full px-3 py-1 ${source.isActive ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-900/70 dark:text-slate-400'}`}>
+                              {source.isActive ? '已启用' : '已停用'}
+                            </span>
+                          </div>
+
+                          <div className="mt-4 flex flex-wrap gap-2">
                             <button
-                                onClick={() => setIsAddingCategory(true)}
-                                className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
+                              onClick={() => toggleSource.mutate({ id: source.id, isActive: !source.isActive })}
+                              className={`rounded-full px-4 py-2 text-sm font-medium transition ${source.isActive ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20' : 'bg-emerald-600 text-white hover:bg-emerald-500'}`}
                             >
-                                <Plus className="w-4 h-4" />
-                                添加分类
+                              {source.isActive ? '暂停采集' : '恢复采集'}
                             </button>
-                        </div>
-
-                        {isAddingCategory && (
-                            <CategoryForm
-                                onSubmit={(data) => addCategory.mutate(data)}
-                                onCancel={() => setIsAddingCategory(false)}
-                                isPending={addCategory.isPending}
-                            />
-                        )}
-
-                        <div className="bg-white dark:bg-[#1A1A1A] rounded-lg shadow overflow-hidden">
-                            <table className="w-full">
-                                <thead className="bg-gray-50 dark:bg-gray-900">
-                                    <tr>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">名称</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Slug</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">图标</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">颜色</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">排序</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">操作</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
-                                    {categories?.map((category) => (
-                                        editingCategory?.id === category.id ? (
-                                            <tr key={category.id}>
-                                                <td colSpan={6} className="px-6 py-4">
-                                                    <CategoryForm
-                                                        initialData={category}
-                                                        onSubmit={(data) => updateCategory.mutate({ id: category.id, ...data })}
-                                                        onCancel={() => setEditingCategory(null)}
-                                                        isPending={updateCategory.isPending}
-                                                    />
-                                                </td>
-                                            </tr>
-                                        ) : (
-                                            <tr key={category.id} className="hover:bg-gray-50 dark:hover:bg-gray-900">
-                                                <td className="px-6 py-4 text-sm">{category.name}</td>
-                                                <td className="px-6 py-4 text-sm text-gray-500">{category.slug}</td>
-                                                <td className="px-6 py-4 text-2xl">{category.icon}</td>
-                                                <td className="px-6 py-4">
-                                                    <div className="flex items-center gap-2">
-                                                        <div className="w-6 h-6 rounded" style={{ backgroundColor: category.color || '#3B82F6' }}></div>
-                                                        <span className="text-sm text-gray-500">{category.color}</span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 text-sm">{category.sortOrder}</td>
-                                                <td className="px-6 py-4">
-                                                    <div className="flex items-center gap-2">
-                                                        <button
-                                                            onClick={() => setEditingCategory(category)}
-                                                            className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded"
-                                                        >
-                                                            <Edit className="w-4 h-4" />
-                                                        </button>
-                                                        <button
-                                                            onClick={() => confirm('确定删除此分类？') && deleteCategory.mutate({ id: category.id })}
-                                                            className="p-1 hover:bg-red-100 dark:hover:bg-red-900/40 text-red-600 rounded"
-                                                        >
-                                                            <Trash2 className="w-4 h-4" />
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        )
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                          </div>
+                        </>
+                      )}
                     </div>
-                )}
+                  ))}
+                </div>
+              </section>
+            ))}
+          </section>
+        ) : (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[28px] border border-white/60 bg-white/85 p-5 backdrop-blur dark:border-slate-800/80 dark:bg-[#07111f]/88">
+              <div>
+                <h2 className="text-xl font-semibold text-slate-950 dark:text-white">分类管理</h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">维护前台分类标签、颜色和排序。</p>
+              </div>
+              <button
+                onClick={() => setIsAddingCategory(true)}
+                className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500"
+              >
+                <Plus className="h-4 w-4" />
+                添加分类
+              </button>
             </div>
-        </div>
-    );
+
+            {isAddingCategory && (
+              <CategoryForm
+                onSubmit={(data) => addCategory.mutate(data)}
+                onCancel={() => setIsAddingCategory(false)}
+                isPending={addCategory.isPending}
+              />
+            )}
+
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {categories?.map((category) => (
+                <div key={category.id} className="rounded-[28px] border border-white/60 bg-white/85 p-5 backdrop-blur dark:border-slate-800/80 dark:bg-[#07111f]/88">
+                  {editingCategory?.id === category.id ? (
+                    <CategoryForm
+                      initialData={category}
+                      onSubmit={(data) => updateCategory.mutate({ id: category.id, ...data })}
+                      onCancel={() => setEditingCategory(null)}
+                      isPending={updateCategory.isPending}
+                    />
+                  ) : (
+                    <>
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="text-3xl">{category.icon}</div>
+                          <h3 className="mt-3 text-lg font-semibold text-slate-950 dark:text-white">{category.name}</h3>
+                          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">/{category.slug}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => setEditingCategory(category)}
+                            className="rounded-full border border-slate-200 p-2 text-slate-500 transition hover:border-sky-300 hover:text-sky-600 dark:border-slate-800 dark:text-slate-400 dark:hover:border-sky-500/40 dark:hover:text-sky-300"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => confirm('确定删除此分类？') && deleteCategory.mutate({ id: category.id })}
+                            className="rounded-full border border-red-200 p-2 text-red-500 transition hover:bg-red-50 dark:border-red-500/20 dark:hover:bg-red-500/10"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+                        <div className="h-8 w-8 rounded-xl border border-white/60" style={{ backgroundColor: category.color || '#0ea5e9' }} />
+                        <span>{category.color || '#0ea5e9'}</span>
+                        <span>排序 {category.sortOrder}</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
 }
 
-// 信源表单组件
+function StatCard({ icon, label, value, hint }: { icon: React.ReactNode; label: string; value: number; hint: string }) {
+  return (
+    <div className="rounded-[28px] border border-white/60 bg-white/85 p-5 shadow-[0_16px_80px_-36px_rgba(15,23,42,0.45)] backdrop-blur dark:border-slate-800/80 dark:bg-[#07111f]/88">
+      <div className="flex items-center justify-between gap-3">
+        <div className="rounded-2xl bg-slate-100 p-3 text-slate-700 dark:bg-slate-900/70 dark:text-slate-200">{icon}</div>
+        <div className="text-right">
+          <div className="text-3xl font-semibold text-slate-950 dark:text-white">{value}</div>
+        </div>
+      </div>
+      <div className="mt-4 text-sm font-medium text-slate-700 dark:text-slate-200">{label}</div>
+      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</div>
+    </div>
+  );
+}
+
+function StatusPill({ active, children }: { active?: boolean; children: React.ReactNode }) {
+  return (
+    <span className={`rounded-full px-3 py-1 ${active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-900/70 dark:text-slate-400'}`}>
+      {children}
+    </span>
+  );
+}
+
 interface SourceFormData {
-    name: string;
-    rssUrl: string;
-    language: string;
-    category: string;
-    priority: "P0" | "P1" | "P2" | "P3";
-    pollInterval: number;
-    isActive: boolean;
+  name: string;
+  rssUrl: string;
+  language: string;
+  category: string;
+  priority: 'P0' | 'P1' | 'P2' | 'P3';
+  pollInterval: number;
+  isActive: boolean;
 }
 
-interface SourceFormProps {
-    initialData?: Partial<SourceFormData> | any;
-    onSubmit: (data: SourceFormData) => void;
-    onCancel: () => void;
-    isPending: boolean;
+function SourceForm({
+  initialData,
+  onSubmit,
+  onCancel,
+  isPending,
+}: {
+  initialData?: Partial<SourceRecord>;
+  onSubmit: (data: SourceFormData) => void;
+  onCancel: () => void;
+  isPending: boolean;
+}) {
+  const [formData, setFormData] = useState<SourceFormData>({
+    name: initialData?.name || '',
+    rssUrl: initialData?.rssUrl || '',
+    language: initialData?.language || 'zh',
+    category: initialData?.category || 'AI',
+    priority: (initialData?.priority as SourceFormData['priority']) || 'P1',
+    pollInterval: initialData?.pollInterval || 900,
+    isActive: initialData?.isActive ?? true,
+  });
+
+  return (
+    <div className="rounded-[24px] border border-slate-200/80 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900/40">
+      <div className="grid gap-3 md:grid-cols-2">
+        <input className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-950/70" placeholder="信源名称" value={formData.name} onChange={(event) => setFormData({ ...formData, name: event.target.value })} />
+        <input className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-950/70" placeholder="RSS URL" value={formData.rssUrl} onChange={(event) => setFormData({ ...formData, rssUrl: event.target.value })} />
+        <select className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-950/70" value={formData.language} onChange={(event) => setFormData({ ...formData, language: event.target.value })}>
+          <option value="zh">中文</option>
+          <option value="en">英文</option>
+        </select>
+        <input className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-950/70" placeholder="分类" value={formData.category} onChange={(event) => setFormData({ ...formData, category: event.target.value })} />
+        <select className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-950/70" value={formData.priority} onChange={(event) => setFormData({ ...formData, priority: event.target.value as SourceFormData['priority'] })}>
+          <option value="P0">P0（5 分钟）</option>
+          <option value="P1">P1（15 分钟）</option>
+          <option value="P2">P2（每小时）</option>
+          <option value="P3">P3（每天）</option>
+        </select>
+        <input className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-950/70" type="number" placeholder="轮询间隔（秒）" value={formData.pollInterval} onChange={(event) => setFormData({ ...formData, pollInterval: Number(event.target.value) || 0 })} />
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button onClick={() => onSubmit(formData)} disabled={isPending} className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"><Save className="h-4 w-4" />保存</button>
+        <button onClick={onCancel} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-200"><X className="h-4 w-4" />取消</button>
+      </div>
+    </div>
+  );
 }
 
-function SourceForm({ initialData, onSubmit, onCancel, isPending }: SourceFormProps) {
-    const [formData, setFormData] = useState(initialData || {
-        name: '',
-        rssUrl: '',
-        language: 'zh',
-        category: 'AI',
-        priority: 'P1',
-        pollInterval: 900,
-        isActive: true,
-    });
-
-    return (
-        <div className="p-4 bg-gray-50 dark:bg-gray-900 rounded-lg">
-            <div className="grid grid-cols-2 gap-4 mb-4">
-                <input
-                    type="text"
-                    placeholder="信源名称"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="px-3 py-2 border rounded-lg bg-white dark:bg-[#0A0A0A]"
-                />
-                <input
-                    type="text"
-                    placeholder="RSS URL"
-                    value={formData.rssUrl}
-                    onChange={(e) => setFormData({ ...formData, rssUrl: e.target.value })}
-                    className="px-3 py-2 border rounded-lg bg-white dark:bg-[#0A0A0A]"
-                />
-                <select
-                    value={formData.language}
-                    onChange={(e) => setFormData({ ...formData, language: e.target.value })}
-                    className="px-3 py-2 border rounded-lg bg-white dark:bg-[#0A0A0A]"
-                >
-                    <option value="zh">中文</option>
-                    <option value="en">英文</option>
-                </select>
-                <input
-                    type="text"
-                    placeholder="分类"
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="px-3 py-2 border rounded-lg bg-white dark:bg-[#0A0A0A]"
-                />
-                <select
-                    value={formData.priority}
-                    onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                    className="px-3 py-2 border rounded-lg bg-white dark:bg-[#0A0A0A]"
-                >
-                    <option value="P0">P0 (每5分钟)</option>
-                    <option value="P1">P1 (每15分钟)</option>
-                    <option value="P2">P2 (每小时)</option>
-                    <option value="P3">P3 (每天)</option>
-                </select>
-                <input
-                    type="number"
-                    placeholder="轮询间隔(秒)"
-                    value={formData.pollInterval}
-                    onChange={(e) => setFormData({ ...formData, pollInterval: parseInt(e.target.value) })}
-                    className="px-3 py-2 border rounded-lg bg-white dark:bg-[#0A0A0A]"
-                />
-            </div>
-            <div className="flex items-center gap-2">
-                <button
-                    onClick={() => onSubmit(formData)}
-                    disabled={isPending}
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
-                >
-                    <Save className="w-4 h-4" />
-                    保存
-                </button>
-                <button
-                    onClick={onCancel}
-                    className="flex items-center gap-2 px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 rounded-lg"
-                >
-                    <X className="w-4 h-4" />
-                    取消
-                </button>
-            </div>
-        </div>
-    );
-}
-
-// 分类表单组件
 interface CategoryFormData {
-    name: string;
-    slug: string;
-    icon: string;
-    color: string;
-    sortOrder: number;
+  name: string;
+  slug: string;
+  icon: string;
+  color: string;
+  sortOrder: number;
 }
 
-interface CategoryFormProps {
-    initialData?: Partial<CategoryFormData> | any;
-    onSubmit: (data: CategoryFormData) => void;
-    onCancel: () => void;
-    isPending: boolean;
-}
+function CategoryForm({
+  initialData,
+  onSubmit,
+  onCancel,
+  isPending,
+}: {
+  initialData?: Partial<CategoryRecord>;
+  onSubmit: (data: CategoryFormData) => void;
+  onCancel: () => void;
+  isPending: boolean;
+}) {
+  const [formData, setFormData] = useState<CategoryFormData>({
+    name: initialData?.name || '',
+    slug: initialData?.slug || '',
+    icon: initialData?.icon || '🧭',
+    color: initialData?.color || '#0ea5e9',
+    sortOrder: initialData?.sortOrder || 0,
+  });
 
-function CategoryForm({ initialData, onSubmit, onCancel, isPending }: CategoryFormProps) {
-    const [formData, setFormData] = useState(initialData || {
-        name: '',
-        slug: '',
-        icon: '🏷️',
-        color: '#3B82F6',
-        sortOrder: 1,
-    });
-
-    return (
-        <div className="p-4 bg-gray-50 dark:bg-gray-900 rounded-lg">
-            <div className="grid grid-cols-2 gap-4 mb-4">
-                <input
-                    type="text"
-                    placeholder="分类名称"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="px-3 py-2 border rounded-lg bg-white dark:bg-[#0A0A0A]"
-                />
-                <input
-                    type="text"
-                    placeholder="Slug (英文标识)"
-                    value={formData.slug}
-                    onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                    className="px-3 py-2 border rounded-lg bg-white dark:bg-[#0A0A0A]"
-                />
-                <input
-                    type="text"
-                    placeholder="图标 (emoji)"
-                    value={formData.icon}
-                    onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
-                    className="px-3 py-2 border rounded-lg bg-white dark:bg-[#0A0A0A]"
-                />
-                <input
-                    type="color"
-                    value={formData.color}
-                    onChange={(e) => setFormData({ ...formData, color: e.target.value })}
-                    className="px-3 py-2 border rounded-lg bg-white dark:bg-[#0A0A0A]"
-                />
-                <input
-                    type="number"
-                    placeholder="排序"
-                    value={formData.sortOrder}
-                    onChange={(e) => setFormData({ ...formData, sortOrder: parseInt(e.target.value) })}
-                    className="px-3 py-2 border rounded-lg bg-white dark:bg-[#0A0A0A]"
-                />
-            </div>
-            <div className="flex items-center gap-2">
-                <button
-                    onClick={() => onSubmit(formData)}
-                    disabled={isPending}
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
-                >
-                    <Save className="w-4 h-4" />
-                    保存
-                </button>
-                <button
-                    onClick={onCancel}
-                    className="flex items-center gap-2 px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 rounded-lg"
-                >
-                    <X className="w-4 h-4" />
-                    取消
-                </button>
-            </div>
-        </div>
-    );
+  return (
+    <div className="rounded-[24px] border border-slate-200/80 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900/40">
+      <div className="grid gap-3 md:grid-cols-2">
+        <input className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-950/70" placeholder="分类名称" value={formData.name} onChange={(event) => setFormData({ ...formData, name: event.target.value })} />
+        <input className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-950/70" placeholder="slug" value={formData.slug} onChange={(event) => setFormData({ ...formData, slug: event.target.value })} />
+        <input className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-950/70" placeholder="图标" value={formData.icon} onChange={(event) => setFormData({ ...formData, icon: event.target.value })} />
+        <input className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-950/70" placeholder="颜色" value={formData.color} onChange={(event) => setFormData({ ...formData, color: event.target.value })} />
+        <input className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none dark:border-slate-800 dark:bg-slate-950/70 md:col-span-2" type="number" placeholder="排序" value={formData.sortOrder} onChange={(event) => setFormData({ ...formData, sortOrder: Number(event.target.value) || 0 })} />
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button onClick={() => onSubmit(formData)} disabled={isPending} className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"><Save className="h-4 w-4" />保存</button>
+        <button onClick={onCancel} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-200"><X className="h-4 w-4" />取消</button>
+      </div>
+    </div>
+  );
 }

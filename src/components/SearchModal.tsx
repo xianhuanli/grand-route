@@ -3,12 +3,20 @@
 import { api } from '@/trpc/react';
 import { formatRelativeTime } from '@/lib/utils';
 import { Search, X, ExternalLink, Tag } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export function SearchModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
     const [query, setQuery] = useState('');
     const [debouncedQuery, setDebouncedQuery] = useState('');
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setDebouncedQuery(query.trim());
+        }, 300);
+
+        return () => window.clearTimeout(timer);
+    }, [query]);
 
     const { data, isLoading, fetchNextPage, hasNextPage } = api.article.search.useInfiniteQuery(
         { query: debouncedQuery, limit: 20 },
@@ -17,15 +25,6 @@ export function SearchModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
             getNextPageParam: (lastPage) => lastPage.nextCursor,
         }
     );
-
-    // 防抖搜索
-    const handleSearch = (value: string) => {
-        setQuery(value);
-        const timer = setTimeout(() => {
-            setDebouncedQuery(value);
-        }, 300);
-        return () => clearTimeout(timer);
-    };
 
     const getImportanceColor = (imp: string | null) => {
         switch (imp) {
@@ -53,14 +52,13 @@ export function SearchModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
                     className="bg-white dark:bg-[#0A0A0A] rounded-2xl shadow-2xl w-full max-w-3xl max-h-[80vh] overflow-hidden border border-gray-200 dark:border-gray-800"
                     onClick={(e) => e.stopPropagation()}
                 >
-                    {/* 搜索框 */}
                     <div className="p-4 border-b border-gray-200 dark:border-gray-800">
                         <div className="relative">
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                             <input
                                 type="text"
                                 value={query}
-                                onChange={(e) => handleSearch(e.target.value)}
+                                onChange={(e) => setQuery(e.target.value)}
                                 placeholder="搜索文章标题、摘要、标签..."
                                 className="w-full pl-12 pr-12 py-3 bg-gray-50 dark:bg-gray-900 border-none rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 autoFocus
@@ -74,7 +72,6 @@ export function SearchModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
                         </div>
                     </div>
 
-                    {/* 搜索结果 */}
                     <div className="overflow-y-auto max-h-[calc(80vh-100px)] p-4">
                         {isLoading && debouncedQuery && (
                             <div className="text-center py-8 text-gray-500">搜索中...</div>
@@ -119,8 +116,14 @@ export function SearchModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
                                                 {item.importance === 'breaking' ? '🔥 重磅' : item.importance === 'urgent' ? '⚡ 重要' : '📰 普通'}
                                             </span>
                                             <span>{item.sourceName}</span>
+                                            {(item.sourceCount ?? 0) > 1 && (
+                                                <>
+                                                    <span>•</span>
+                                                    <span>{item.sourceCount}源 / {item.articleCount}篇</span>
+                                                </>
+                                            )}
                                             <span>•</span>
-                                            <span>{formatRelativeTime(new Date(item.publishedAt))}</span>
+                                            <span>{formatRelativeTime(item.publishedAt || new Date())}</span>
                                             {item.tags?.slice(0, 2).map((tag) => (
                                                 <span key={tag} className="flex items-center gap-0.5">
                                                     <Tag className="w-3 h-3" /> {tag}

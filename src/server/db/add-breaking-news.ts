@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
+import { eq } from 'drizzle-orm';
 import { breakingNews, articles } from './schema';
 import * as dotenv from 'dotenv';
 
@@ -12,7 +13,7 @@ async function main() {
     console.log('Adding test breaking news...');
 
     // 获取一篇已翻译的文章
-    const article = await db.select().from(articles).where(articles.isTranslated).limit(1);
+    const article = await db.select().from(articles).where(eq(articles.isAnalyzed, true)).limit(1);
 
     if (article.length === 0) {
         console.log('No translated articles found. Please wait for translation to complete.');
